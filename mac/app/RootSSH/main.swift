@@ -365,19 +365,22 @@ extension Backend {
 
     func inspectDisk() async {
         guard !selectedDisk.isEmpty else { usbMsg = "⚠️ 先选择 U 盘"; return }
-        let py = "\(Paths.python) \(Backend.q(Paths.scriptsDir + "/make_usb.py")) --inspect \(Backend.q(selectedDisk))"
+        // PYTHONDONTWRITEBYTECODE=1 / -B：防止 root 往 App 包内写 __pycache__ 破坏代码签名封条
+        let py = "PYTHONDONTWRITEBYTECODE=1 \(Paths.python) -B \(Backend.q(Paths.scriptsDir + "/make_usb.py")) --inspect \(Backend.q(selectedDisk))"
         let script = "cd \(Backend.q(Paths.scriptsDir)) && " + py
         let osa = "do shell script \(Backend.osaq(script)) with administrator privileges"
         let (_, o) = Backend.run("osascript -e \(Backend.q(osa))")
+        if o.contains("-128") { usbMsg = "已取消检查。"; return }
         usbMsg = "扇区检查：\n" + o
     }
 
     func restoreDisk() async {
         guard !selectedDisk.isEmpty else { usbMsg = "⚠️ 先选择 U 盘"; return }
-        let py = "\(Paths.python) \(Backend.q(Paths.scriptsDir + "/make_usb.py")) --restore \(Backend.q(selectedDisk))"
+        let py = "PYTHONDONTWRITEBYTECODE=1 \(Paths.python) -B \(Backend.q(Paths.scriptsDir + "/make_usb.py")) --restore \(Backend.q(selectedDisk))"
         let script = "cd \(Backend.q(Paths.scriptsDir)) && " + py
         let osa = "do shell script \(Backend.osaq(script)) with administrator privileges"
         let (_, o) = Backend.run("osascript -e \(Backend.q(osa))")
+        if o.contains("-128") { usbMsg = "已取消恢复。"; return }
         usbMsg = "恢复原扇区：\n" + o
     }
 
@@ -443,7 +446,8 @@ extension Backend {
         guard !selectedDisk.isEmpty else { lvmMsg = "⚠️ 先选择 U 盘"; return }
         // /dev/rdiskN 是 root:operator 640，普通用户 open() 必 EACCES。
         // 与同页「扇区检查」一致：走 AppleScript 提权（TCC 归属 App 自身）。
-        let inner = "cd \(Backend.q(Paths.scriptsDir)) && PYTHONPATH=\(Backend.q(Paths.vendor)) \(Paths.python) \(Backend.q("lvm_usb.py")) --inspect \(Backend.q(selectedDisk))"
+        // PYTHONDONTWRITEBYTECODE=1 / -B：防止 root 往 App 包内写 __pycache__ 破坏代码签名封条。
+        let inner = "cd \(Backend.q(Paths.scriptsDir)) && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\(Backend.q(Paths.vendor)) \(Paths.python) -B \(Backend.q("lvm_usb.py")) --inspect \(Backend.q(selectedDisk))"
         let osa = "do shell script \(Backend.osaq(inner)) with administrator privileges"
         let (_, o) = Backend.run("osascript -e \(Backend.q(osa))")
         if o.contains("-128") { lvmMsg = "已取消检查。"; return }
