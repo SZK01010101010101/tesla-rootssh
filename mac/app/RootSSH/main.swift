@@ -279,6 +279,7 @@ final class Backend: ObservableObject {
     func startServices(silent: Bool = false) async {
         guard !Paths.scriptsDir.isEmpty else { statusLine = "资源缺失"; return }
         statusLine = "启动中…"
+        if !silent { await refreshNics() }
         stopServices(quiet: true)
         _ = await pyScript("make_fixip.py", ["--nics", selectedNic])
         agentProc = launch("agent_server.py")
@@ -332,6 +333,8 @@ extension Backend {
     // MARK: 一键制作 U 盘并启动 SSH
     func createUSB() async {
         guard !selectedDisk.isEmpty else { usbMsg = "⚠️ 先选择 U 盘（点“刷新 U 盘”）"; return }
+        // 写盘前刷新网卡：防止切换 Wi-Fi/热点后没点「刷新网卡」而静默写入失效旧 IP
+        await refreshNics()
         let ip = selectedNic.isEmpty ? (nics.first?.ip ?? "") : selectedNic
         guard !ip.isEmpty else { usbMsg = "⚠️ 未探测到电脑 IP，请检查网络"; return }
         busy = true
@@ -386,6 +389,8 @@ extension Backend {
     /// ② 以 App 自身身份 osascript 提权整盘写入（TCC 归属同 createUSB）。
     func createLVMUSB() async {
         guard !selectedDisk.isEmpty else { lvmMsg = "⚠️ 先选择 U 盘（点“刷新 U 盘”）"; return }
+        // 写盘前刷新网卡：防止切换 Wi-Fi/热点后没点「刷新网卡」而把失效旧 IP 写进镜像
+        await refreshNics()
         let ip = selectedNic.isEmpty ? (nics.first?.ip ?? "") : selectedNic
         guard !ip.isEmpty else { lvmMsg = "⚠️ 未探测到电脑 IP，请检查网络"; return }
         lvmBusy = true
